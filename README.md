@@ -1,6 +1,8 @@
 # 灵动助手 · Island Helper
 
-给**魅族 22**（Flyme AIOS 2）用的灵动岛增强 App。在屏幕顶部绘制一个「药丸」胶囊，实时呈现 **导航 / 音乐 / 支付** 三类信息。
+给**魅族 22**（Flyme AIOS 2）用的灵动岛增强 App。在屏幕顶部绘制一个「药丸」胶囊，实时呈现正在播放的音乐信息。
+
+界面参考 iOS Dynamic Island：纯黑胶囊、白色文字、Material 矢量图标。
 
 ---
 
@@ -23,9 +25,7 @@
 
 ---
 
-## 三个场景的实现路径与真实可行性
-
-### 音乐 —— 唯一真正通用的路径 ✅
+## 音乐信息怎么来的
 
 反向读取系统当前活跃的 `MediaSession`：
 
@@ -35,42 +35,58 @@ MediaSessionManager.getActiveSessions(notifListenerComponent)
 
 网易云 / QQ音乐 / 酷狗 / Spotify / YouTube Music 全都遵守 MediaSession 协议，系统媒体控件就是这么来的。播放/暂停/上下曲通过 `MediaController.transportControls` 转发。
 
-> 注意：`MediaButton` / `KeyEvent` 已废弃，必须走 `MediaSession.Callback`。读取他人会话需要用户授予「通知使用权」。
+> 注意：`MediaButton` / `KeyEvent` 已废弃，必须走 `MediaSession.Callback`。读取他人会话需要用户授予「通知使用权」，未授权时系统直接拒绝返回。
 
-### 导航 —— 没有免费通用接口 ⚠️
+App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个必要的身份角色 —— `getActiveSessions()` 要求调用方传入一个已声明、且用户已授权的通知监听组件。
 
-第三方**无法**读取高德/百度 App 内部正在进行的导航会话。本项目的做法：
+---
 
-1. `NaviSource.launchNavi()` / `launchBaiduNavi()` —— 由本 App 通过 URI API 发起导航；
-2. `NaviSource.parse()` —— 从导航 App 写入通知栏的文本里解析转向、剩余距离/时间、限速。
+## v0.5.0 修复了什么
 
-文本格式随 App 版本变化，解析是容错的：认不出具体转向就降级为「导航中」。这是当前唯一的免费路径，准确率取决于上游 App。
+「屏幕顶部完全不显示胶囊」这个问题，v0.5.0 集中修了一批根因：
 
-> 用户若愿意，Flyme 系统设置里的「实况通知」可以直接给高德/百度开权限，用系统原生卡片 —— 设置页里做了引导。
+**线程问题（最关键）**
 
-### 支付 —— 默认走自有服务端 🔒
+悬浮窗的 `addView` 和所有 View 刷新都必须在主线程，而 v0.4.x 是在后台轮询协程里直接调的。抛出的 `CalledFromWrongThreadException` 被 `runCatching` 静默吞掉，结果就是「服务在跑但屏幕空白」。现在 `show()` / `hide()` / 渲染回调全部收敛到主线程。
 
-**支付真相永远来自你自己的服务端**，App 只做展示：
+**窗口位置**
 
-```json
-{"amountCents": 8800, "payer": "张三", "orderId": "xxx", "success": true}
-```
+恢复并保留 `FLAG_LAYOUT_NO_LIMITS`，并加上 `layoutInDisplayCutoutMode = SHORT_EDGES`，让窗口能画进挖孔区；inset 用 `WindowInsetsCompat.CONSUMED` 消费掉（`WindowInsets.CONSUMED` 是 API 30 才有，minSdk 26 上会 `VerifyError`）。
 
-在设置页填入服务端地址即可，留空则不接入。
+**窗口存活判定**
 
-**为什么不监听微信/支付宝的通知？** 技术上可行（社区的「微信免签支付」就是这么做的），但涉及资金信息读取与诱导监听，Flyme 另有《APP 隐私合规检测标准》，上架会被卡。本项目**刻意不实现**这条路径，只在 README 记录这一取舍。
+原来 `isShowing` 只看 `container != null`。系统悄悄 `removeView` 后引用还在，看门狗永远不会重建窗口 —— 这正是「服务在跑但屏幕空」的漏网场景。现在改用 `isAttachedToWindow` 判断。
+
+**可见性**
+
+纯黑胶囊在 Flyme 的黑色状态栏上完全分辨不出来。现在加了一圈浅色描边。
+
+**诊断能力**
+
+`addView` 的异常原来被空 `catch` 吞掉，用户什么都看不到。现在设置页会直接显示失败原因（权限未开启 / 系统拒绝 / 其他），并显示「胶囊 已显示/未显示」。
+
+**自愈**
+
+- 服务被系统回收后，打开 App 会自动重新拉起
+- 看门狗发现窗口被移除会自动重建（失败时退避，避免刷日志）
+- `BootReceiver` 用 `goAsync()` 启动，规避 Android 12+ 的前台服务启动限制
+
+**其他**
+
+- `MediaController` 之前每秒无条件新建一个且从不释放，现在只在会话切换时重建
+- `IslandState` 的 `cards` / `listeners` 之前是后台线程写、主线程读，现在加锁
+- 展开态的进度条之前永远停在 0 —— 重绘签名里漏了 `positionMs`，已修
+- Android 13+ 动态申请 `POST_NOTIFICATIONS`
 
 ---
 
 ## 界面
 
-三种卡片形态，统一的收起/展开两态。
-
 **收起态**（药丸）
 
 ```
 ┌──────────────────────────────────────┐
-│  ♪ 平凡之路   朴树   ⏮  ⏸  ⏭       │
+│  平凡之路        ◀◀   ▶   ▶▶        │
 └──────────────────────────────────────┘
 ```
 
@@ -79,42 +95,47 @@ MediaSessionManager.getActiveSessions(notifListenerComponent)
 ```
 ┌────────────────────────────────────────┐
 │  ┌────┐  平凡之路                      │
-│  │封面│  朴树 · 专辑名                 │
-│  └────┘  ♀ 02:14 ──○──── 03:57        │
-│           ⏮   ⏯   ⏭   ✕                │
+│  │封面│  朴树 · 猎户星座                │
+│  └────┘  ▬▬▬▬▬▬▬▬▬▬▬▬▬▬░░░░░          │
+│           2:15 / 3:57                  │
+│           ◀◀    ▶    ▶▶    ✕           │
 └────────────────────────────────────────┘
 ```
 
-**优先级仲裁**（`IslandState`）
-
-| 优先级 | 场景 | 行为 |
-|---|---|---|
-| 30 | 导航 | 最高，驾驶中不可错过 |
-| 20 | 支付 | 播报 4 秒后自动淡出，恢复上一张 |
-| 10 | 音乐 | 常驻，直到播放停止或用户收起 |
-
-导航进行中，音乐卡退化为极简态（只留 ⏯/⏭）挤在胶囊尾部，而不是完全消失。
+收起态只显示歌名和播放控件 —— 胶囊可用宽度有限（实测约 300px），再挤歌手名就会把控件挤出边界。歌手名和封面留到展开态。
 
 ---
 
-## 使用
+## 安装
 
-### 安装
+### 下载
+
+源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
+
+```
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.5.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.5.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.5.0.apk
+```
+
+APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB。
 
 ```bash
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 首次使用
+### 使用
 
 打开 App，按提示授予三项权限：
 
 1. **悬浮窗** —— `Settings.canDrawOverlays()`，用来画胶囊
-2. **通知使用权** —— 读取 MediaSession（音乐）和导航文本
+2. **通知使用权** —— 读取 MediaSession（音乐）
 3. **忽略电池优化** —— 避免后台被杀掉
 
-然后打开「启动灵动岛服务」。
+然后打开「启动灵动岛服务」。退到桌面，屏幕顶部会出现胶囊。
+
+> 「通知使用权」是必须的：Android 11+ 读其他 App 的 MediaSession 强制要求这个权限，没开就读不到音乐，胶囊会一直显示「待命」。
 
 ---
 
@@ -122,22 +143,22 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```
 app/src/main/java/com/mimo/island/
-├── MainActivity.kt              权限引导 + 设置页
+├── MainActivity.kt              权限引导 + 运行开关（iOS 风格设置页）
 ├── island/
 │   ├── IslandCard.kt            统一卡片模型
-│   ├── IslandState.kt           状态总线 + 优先级仲裁
+│   ├── IslandState.kt           状态总线 + 重绘签名
 │   └── IslandView.kt            胶囊与展开面板（纯代码构建）
 ├── service/
-│   ├── IslandService.kt         前台服务，驱动数据源轮询
+│   ├── IslandService.kt         前台服务，驱动音乐轮询
 │   ├── FloatWindowController.kt WindowManager 悬浮窗
-│   ├── NotifListener.kt         通知监听（导航文本）
+│   ├── NotifListener.kt         通知监听（仅作为 getActiveSessions 的调用方身份）
 │   └── BootReceiver.kt          开机自启 + 偏好存储
 └── source/
-    ├── MediaSource.kt           音乐：MediaSession
-    ├── NaviSource.kt            导航：URI 调起 + 文本解析
-    ├── PaySource.kt             支付：服务端轮询
+    ├── MediaSource.kt           音乐：MediaSession 读取与控制
     └── Models.kt                数据结构
 ```
+
+`app/src/debug/` 下有一个仅 debug 构建存在的 `FakeMediaService`，用于自动化测试时伪造 MediaSession。
 
 ## 构建环境
 
@@ -150,10 +171,11 @@ app/src/main/java/com/mimo/island/
 
 ## 已知限制
 
-- 部分音乐 App 不发布完整 MediaSession，显示为「未知来源」，控制按钮不可用
-- 导航文本解析依赖上游 App 的通知格式，可能随时失效
+- 部分音乐 App 不发布完整 MediaSession，显示为「待命」，控制按钮不可用
 - 悬浮窗在部分 ROM 需要电池优化白名单才能后台保活
-- 支付播报依赖自有服务端，无服务端时该场景不工作
+- Flyme 的「后台弹出悬浮窗」是独立于「显示悬浮窗」的开关，需在系统设置里手动开启，否则退到后台后悬浮窗会被回收
+- 这是自绘悬浮层，**不写入 Flyme 系统的「实况通知」列表**，锁屏时也不会像系统实况通知那样转成横幅
+- 展开面板的封面依赖音乐 App 在 MediaMetadata 里提供 album art，部分 App 不提供
 
 ## 许可
 
