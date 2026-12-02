@@ -162,6 +162,17 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 音乐暂停超过 5 分钟会自动降级，让位给导航等更重要的信息。
 
+### 悬浮窗尺寸
+
+窗口用**固定尺寸**而不是 `WRAP_CONTENT` —— 展开动画期间尺寸要连续变化，`WRAP_CONTENT` 改不动。尺寸跟着内容走，所以收起态窗口就只有胶囊那么大，多余的透明区域不存在，不会拦截下层 App 的触摸。
+
+几个容易踩的坑：
+
+- **收起态标题不能用 `weight`**。父 spec 是 `AT_MOST`（窗口宽度上限），`LinearLayout` 会把剩余空间全分给带 weight 的子项，胶囊会被撑成整屏宽的黑条
+- **窗口高度要算上 margin**。`measuredHeight` 不含 `topMargin`，展开卡片有 38dp 顶部偏移（从胶囊底部往下长），漏算就会把卡片底部裁掉
+- **刚置 `VISIBLE` 时不能直接读 `measuredWidth`**。测量要等下一帧 traversal，此时读到的还是旧值（可能是 0），会让动画把窗口插值到 0×0
+- **动画期间不要每帧 `updateViewLayout`**。那会触发整个窗口重新测量布局，60fps 下有明显的性能开销，这里节流到 30fps
+
 ---
 
 ## 安装
@@ -170,18 +181,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.9.0（最新版，推荐）**
+**v0.10.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.9.0/island-helper-v0.9.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.10.0/island-helper-v0.10.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.9.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.9.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.9.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.10.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.10.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.10.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
