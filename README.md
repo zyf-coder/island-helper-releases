@@ -170,18 +170,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.8.0（最新版，推荐）**
+**v0.9.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.8.0/island-helper-v0.8.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.9.0/island-helper-v0.9.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.8.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.8.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.8.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.9.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.9.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.9.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
