@@ -110,14 +110,39 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 没有用 `RenderEffect` 做真实背景模糊 —— 那需要跨窗口合成下层 App 内容，第三方 App 拿不到。纯黑胶囊在 Flyme 的黑色状态栏上完全分辨不出来，所以玻璃底用深灰冷调（`#1C1C1E`）加高光描边。
 
+### 弹簧动画
+
+展开/收起用阻尼弹簧（`island/Spring.kt`），欠阻尼会过冲再回弹 —— iOS 灵动岛那种「先拉伸再回弹」的 Q 弹感。
+
+| | 刚度 | 阻尼比 | 时长 | 过冲 |
+|---|---|---|---|---|
+| 展开 | 520 | 0.78 | 311ms | 2% |
+| 收起 | 700 | 0.88 | 237ms | 0.3% |
+
+自己实现而没用 `androidx.dynamicanimation`：那个库的 AAR 在本项目的 AGP 8.2.2 下解析不到编译 classpath，而自己算也就是一个衰减正弦函数，还少一个依赖。
+
+圆角在展开时从胶囊圆（19dp）连续过渡到卡片圆角（28dp），动画期间同步调整窗口尺寸，避免出现「宽度瞬间跳变 + 缩放动画」的割裂感。
+
+### 音乐灵动岛
+
+收起态：左侧圆形封面 + 右侧音频律动波形（`WaveformView`，用播放位置做相位，随播放跳动、暂停静止）。
+
+展开态：大卡片展示封面、歌名、歌手、进度条、上下曲/播放暂停按钮。点封面或歌名跳回音乐 App，点空白处收起。
+
 ### 导航
 
 数据来自导航 App（高德/百度/腾讯/Google Maps）写到通知栏的那条通知，由 `NaviSource` 解析出转向、距离、剩余时间、下一站。
 
-- **驾车**：显示转向提示 + 距离
+- **驾车**：收起态显示转向图标 + 距离，展开态显示大转向图标 + 详细指引
 - **公交/地铁**：显示「下一站 XX 站 · 还有 N 站」
 
+转向类型由 `TurnParser` 从指引文字识别（直行/左转/右转/稍偏/掉头/环岛/汇入），决定收起态的图标。
+
 判定「是否在导航」依据的是**导航通知现在还在不在**，而不是「通知多久没更新」。后者在地铁、隧道、堵车时（高德可能 1-2 分钟不更新通知）会把「还在导航」误判成「导航结束」。通知是本地的，没信号也照样读得到。
+
+### 多源仲裁
+
+`IslandState` 持有各来源的卡片，按优先级排序（导航 30 > 音乐 10）。展开态左右滑动可以切到其它活跃来源，用户的选择不会被下一秒的轮询抢回去。
 
 ---
 
@@ -127,18 +152,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.7.0（最新版，推荐）**
+**v0.8.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.7.0/island-helper-v0.7.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.8.0/island-helper-v0.8.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.7.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.7.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.7.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.8.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.8.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.8.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
