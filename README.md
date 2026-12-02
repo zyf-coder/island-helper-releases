@@ -86,19 +86,11 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 ```
 ┌──────────────────────────────────────┐
-│  平凡之路        ◀◀   ▶   ▶▶        │
+│  平凡之路                            │
 └──────────────────────────────────────┘
 ```
 
-**半展开态**（点一下胶囊）
-
-```
-┌────────────────────────────────────────┐
-│  平凡之路        ◀◀   ▶   ▶▶          │
-└────────────────────────────────────────┘
-```
-
-**全展开态**（再点一下）
+**展开态**（点一下，缩放动画展开）
 
 ```
 ┌────────────────────────────────────────┐
@@ -110,7 +102,7 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 └────────────────────────────────────────┘
 ```
 
-收起态只显示歌名和播放控件 —— 胶囊可用宽度有限（实测约 300px），再挤歌手名就会把控件挤出边界。歌手名和封面留到展开态。
+收起态只显示歌名 —— 胶囊可用宽度有限（实测约 300px），塞下歌名加三个按钮会把歌名挤成半截字。播放控件在展开态。
 
 ### 液态玻璃视觉
 
@@ -135,18 +127,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.6.0（最新版，推荐）**
+**v0.7.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.6.0/island-helper-v0.6.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.7.0/island-helper-v0.7.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.6.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.6.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.6.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.7.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.7.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.7.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
