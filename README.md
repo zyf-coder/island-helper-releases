@@ -163,6 +163,46 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 封面从 `METADATA_KEY_ALBUM_ART_URI` 下载（后台线程 + LruCache + 采样解码），很多播放器只给 URI 不给 bitmap。取不到时用音乐图标占位，不是空白黑块。
 
+### 位置与外观自定义
+
+设置页新增「灵动岛外观」分组，改动**立刻生效**，不用重启服务：
+
+| 项 | 范围 | 说明 |
+|---|---|---|
+| 垂直位置 | -60 ~ 60 dp | 相对自动位置上下微调（正数下移） |
+| 水平位置 | -60 ~ 60 dp | 相对自动位置左右微调（正数右移） |
+| 对齐方式 | 挖孔 / 屏幕居中 | 横向对齐到哪里 |
+| 胶囊高度 | 28 ~ 52 dp | 收起态高度 |
+| 圆角 | 0 ~ 30 dp | 0 = 全圆（胶囊形） |
+| 文字大小 | 11 ~ 20 sp | 收起态歌名字号 |
+| 波形 / 封面 | 开关 | 收起态是否显示 |
+| 动画风格 | 弹簧 / 平滑 / 快速 | 展开收起的动效 |
+| 动画速度 | 50% ~ 200% | 时长倍率 |
+
+还有「恢复默认外观」一键还原。
+
+位置这类东西各机型差异太大（状态栏高度、挖孔位置都不同），
+自动算出来的位置不一定合手 —— 有了手动微调就不用等 App 改版。
+
+### 动画
+
+展开用阻尼弹簧（欠阻尼会过冲再回弹，iOS 灵动岛那种 Q 弹感）：
+
+| | 刚度 | 阻尼比 | 时长 | 过冲 |
+|---|---|---|---|---|
+| 展开 | 520 | 0.78 | 311ms | 2% |
+| 收起 | 700 | 0.88 | 237ms | 0.3% |
+
+**收缩是两段式**：先淡出内容（约占前 35%），再收缩尺寸。
+内容和尺寸同时收缩的话，内容会在缩小过程中溢出卡片边界。
+
+动画锚点设在卡片顶部（`pivotY = 0`）—— 默认是 View 自己的中心，
+那样卡片会从自己中间长出来，和胶囊之间裂开一条缝。
+
+自己实现（`island/Spring.kt`）而没用 `androidx.dynamicanimation`：
+那个库的 AAR 在本项目的 AGP 8.2.2 下解析不到编译 classpath，
+自己算也就是一个衰减正弦函数，还少一个依赖。
+
 ### 导航
 
 数据来自导航 App 写到通知栏的那条通知，由 `NaviSource` 解析。
@@ -214,18 +254,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.12.0（最新版，推荐）**
+**v0.13.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.12.0/island-helper-v0.12.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.13.0/island-helper-v0.13.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.12.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.12.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.12.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.13.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.13.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.13.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
