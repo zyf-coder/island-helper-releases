@@ -129,32 +129,59 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 展开态：大卡片展示封面、歌名、歌手、进度条、上下曲/播放暂停按钮。点封面或歌名跳回音乐 App，点空白处收起。
 
+### 位置对齐
+
+胶囊的垂直位置锚在**挖孔的垂直中心**（减去自身高度的一半），水平位置锚在**挖孔的水平中心**（窗口 `x = 挖孔中心 - 窗口宽/2`，窗口 gravity 用 `TOP` 而不是 `CENTER_HORIZONTAL`，因为要自己算 x）。
+
+没有挖孔时退回状态栏顶部对齐 —— 注意不能用「状态栏高的一半」当胶囊中心：胶囊有 38dp，比状态栏（约 28~32dp）还高，中心对齐会让胶囊顶到屏幕顶之外，反而压住挖孔。
+
+展开卡片以胶囊底部为锚向下生长（38dp 顶部偏移），顶边紧贴胶囊底边，中间无缝隙。
+
+### 点击外部收缩
+
+展开态的窗口高度变成**全屏高**，卡片下方铺一层透明触摸层（`outsideScrim`），点屏幕任意处即收起。
+
+为什么不用独立的哨兵悬浮窗：后添加的窗口 z-order 更高，会盖在灵动岛卡片上面导致卡片点不到。做成同一个窗口里的下层 View 更可控。
+
+收起动画一开始就把触摸层撤掉 —— 否则窗口缩回胶囊大小的过程中会挡住下层 App。
+
+触摸层必须单独 `measureChild`：自绘 `onMeasure` 只测卡片的话，触摸层尺寸是 0×0，既铺不满也收不到触摸。
+
+### 音乐卡片
+
+收起态：左圆形封面 + 右 3 根波形条，整体高度对齐状态栏图标。
+
+展开态（iOS 三段式）：上排封面 + 歌名 + 歌手，中排独立进度条行（2dp 细，轨道 60% 白），下排上一曲/播放暂停/下一曲。
+
+波形周期 800ms、频率 1~2 倍频、幅值收敛到 60% —— 之前 5 根高频跳动看起来很躁。
+
+封面从 `METADATA_KEY_ALBUM_ART_URI` 下载（后台线程 + LruCache + 采样解码），很多播放器只给 URI 不给 bitmap。取不到时用音乐图标占位，不是空白黑块。
+
 ### 导航
 
-数据来自导航 App（高德/百度/腾讯/Google Maps）写到通知栏的那条通知，由 `NaviSource` 解析出转向、距离、剩余时间、下一站。
+数据来自导航 App 写到通知栏的那条通知，由 `NaviSource` 解析。
 
-- **驾车**：收起态显示转向图标 + 距离，展开态显示大转向图标 + 详细指引
-- **公交/地铁**：显示「下一站 XX 站 · 还有 N 站」
+**识别分两轮**：
 
-转向类型由 `TurnParser` 从指引文字识别（直行/左转/右转/稍偏/掉头/环岛/汇入），决定收起态的图标。
+- 第一轮按包名白名单（高德/百度/腾讯/Google Maps），判定可以宽松
+- 第二轮兜底扫其它通知 —— 高德有些版本/分身/服务进程的包名不是 `com.autonavi.minimap`，按包名筛会全漏
+
+第二轮必须严格：包名要含导航 App 特征（`minimap`/`baidumap`/`amap`…）**且**命中特征词。`ongoing` 单独作为判据在全局范围太危险 —— 网易云、微信、下载器都有常驻通知，会把别的 App 误判成导航。
+
+**公交导航降级**：公交/地铁/步行/骑行的持续通知没有转向和距离字段，只有「持续为您提供公交语音导航服务」这类文案。识别到就显示公交图标 + 「公交导航中」，展开卡片副标题显示通知原文全文，并提供「打开导航」按钮 —— 绝不显示空白或「无」。
+
+驾车导航仍按正则提取转向（`左转`/`右转`/`直行`…）、距离（`300米`/`1.2公里`）、下一站。
 
 **文本来源有三条**（`NaviSource.extractTexts`）：
 
-1. **RemoteViews** —— 新版高德把导航内容渲染在自定义布局里，`extras` 只有空壳，
+1. **extras 全部键值** —— 公开 API，最快，多数通知走这条就够
+2. **RemoteViews** —— 新版高德把导航内容渲染在自定义布局里，`extras` 只有空壳，
    必须反射 `RemoteViews` 的内部 action 才能拿到真正的文本（`RemoteViewsTextExtractor`）
-2. **extras 全部键值** —— 老版高德把文本放在自定义 key 里
 3. **tickerText** —— 系统滚动文本
 
 判定「是否在导航」依据的是**导航通知现在还在不在**，而不是「通知多久没更新」。后者在地铁、隧道、堵车时（高德可能 1-2 分钟不更新通知）会把「还在导航」误判成「导航结束」。通知是本地的，没信号也照样读得到。
 
-判定条件是组合的，避免误判高德的非导航通知（搜索结果、后台提醒）：
-
-- `ongoing` 持续通知（最可靠的信号），**或**
-- 转向类关键词 + 距离/下一站 **同时**出现
-
-单独看「300米」这种距离会误判（高德的「距您300米有餐厅」也会命中）。
-
-设置页会显示「导航通知摘要」，解析失败时能直接看出是**没收到通知**（权限/服务问题）还是**收到了但文本读不出来**（解析问题）。
+设置页显示「导航通知摘要」，解析失败时能直接看出是**没收到通知**（权限/服务问题）还是**收到了但文本读不出来**（解析问题）。
 
 ### 多源仲裁
 
@@ -181,18 +208,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.10.0（最新版，推荐）**
+**v0.11.0（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.10.0/island-helper-v0.10.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.11.0/island-helper-v0.11.0.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.10.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.10.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.10.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.0.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.0.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.11.0.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
