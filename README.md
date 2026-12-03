@@ -208,18 +208,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.11.0（最新版，推荐）**
+**v0.11.1（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.11.0/island-helper-v0.11.0.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.11.1/island-helper-v0.11.1.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.0.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.0.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.11.0.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.1.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.1.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.11.1.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
@@ -280,6 +280,20 @@ app/src/main/java/com/mimo/island/
 - Flyme 的「后台弹出悬浮窗」是独立于「显示悬浮窗」的开关，需在系统设置里手动开启，否则退到后台后悬浮窗会被回收
 - 这是自绘悬浮层，**不写入 Flyme 系统的「实况通知」列表**，锁屏时也不会像系统实况通知那样转成横幅
 - 展开面板的封面依赖音乐 App 在 MediaMetadata 里提供 album art，部分 App 不提供
+
+## 单元测试
+
+没有设备也能验证 View 不会崩 —— 用 Robolectric 在 JVM 上跑真实 Android 框架代码：
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+`IslandViewSmokeTest` 覆盖构造、测量、布局，以及展开/收起、切换内容源的反复切换。
+
+这个测试是有来由的：v0.11.0 「打开就闪退」的根因是同一个 View 被加到两个父容器
+（`IllegalStateException: The specified child already has a parent`），
+肉眼和 lint 都查不出来，是靠这个测试定位的。
 
 ## 许可
 
