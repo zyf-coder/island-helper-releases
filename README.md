@@ -139,13 +139,19 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 ### 点击外部收缩
 
-展开态的窗口高度变成**全屏高**，卡片下方铺一层透明触摸层（`outsideScrim`），点屏幕任意处即收起。
+展开态的窗口会变成**全屏**（全屏宽 × 全屏高），卡片下方铺一层透明触摸层（`outsideScrim`），点屏幕任意处即收起。
+
+> 触摸层必须全屏宽。用卡片宽（320dp）的话，点屏幕左右两侧收不起来。
 
 为什么不用独立的哨兵悬浮窗：后添加的窗口 z-order 更高，会盖在灵动岛卡片上面导致卡片点不到。做成同一个窗口里的下层 View 更可控。
 
 收起动画一开始就把触摸层撤掉 —— 否则窗口缩回胶囊大小的过程中会挡住下层 App。
 
 触摸层必须单独 `measureChild`：自绘 `onMeasure` 只测卡片的话，触摸层尺寸是 0×0，既铺不满也收不到触摸。
+
+展开卡的缩放锚点设在顶部（`pivotY = 0`）—— 默认是 View 自己的中心，展开时卡片会从自己中间长出来，和胶囊之间裂开一条缝。
+
+窗口尺寸必须等 View 首次 measure 之后才可靠：用 `addOnLayoutChangeListener` 拿实际尺寸，`post` 时 View 可能还没 measure，尺寸会是 0，跳过的话窗口就永远停在占位尺寸，顶部那片透明区会吞掉下层 App 的触摸。
 
 ### 音乐卡片
 
@@ -208,18 +214,18 @@ App 内的 `NotifListener` 服务本身不解析任何通知，只承担一个�
 
 源码仓库是私有的，Release 资产需要登录才能下载。公开下载请用下面任一地址（均为公开访问，无需登录）：
 
-**v0.11.1（最新版，推荐）**
+**v0.11.2（最新版，推荐）**
 
 ```
-https://github.com/zyf-coder/island-helper-releases/releases/download/v0.11.1/island-helper-v0.11.1.apk
+https://github.com/zyf-coder/island-helper-releases/releases/download/v0.11.2/island-helper-v0.11.2.apk
 ```
 
 **其他 CDN 镜像**（Release 页地址在部分网络下可能打不开时备用）
 
 ```
-https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.1.apk
-https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.1.apk
-https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.11.1.apk
+https://testingcf.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.2.apk
+https://cdn.jsdelivr.net/gh/zyf-coder/island-helper-releases@main/island-helper-v0.11.2.apk
+https://raw.githubusercontent.com/zyf-coder/island-helper-releases/main/island-helper-v0.11.2.apk
 ```
 
 APK 为 debug 签名，包名 `com.mimo.island.debug`，约 2.1 MB，可直接覆盖安装旧版本。
